@@ -535,7 +535,9 @@ function calculateCategoryProgress(
 
     categorySelector,
 
-    progressSelector = item => item.progress || 0
+    progressSelector = item => item.progress || 0,
+
+    options = {}
 
 ) {
 
@@ -551,27 +553,64 @@ function calculateCategoryProgress(
 
                 total: 0,
 
-                count: 0
+                count: 0,
+
+                finish: 0,
+
+                totalTask: 0
 
             };
 
         }
 
-        const progress = Number(progressSelector(item) || 0);
+        if (options.useTaskRatio) {
 
-        groups[category].total += progress;
+            groups[category].finish +=
+                Number(item.finish || 0);
 
-        groups[category].count++;
+            groups[category].totalTask +=
+                Number(item.totalTask || 0);
+
+        } else {
+
+            const progress =
+                Number(progressSelector(item) || 0);
+
+            groups[category].total += progress;
+
+            groups[category].count++;
+
+        }
 
     });
 
-    return Object.entries(groups).map(([title, data]) => ({
+    return Object.entries(groups).map(([title, data]) => {
 
-        title,
+        let value = 0;
 
-        value: Math.round(data.total / data.count)
+        if (options.useTaskRatio) {
 
-    }));
+            value = data.totalTask
+                ? (data.finish / data.totalTask) * 100
+                : 0;
+
+        } else {
+
+            value = data.count
+                ? data.total / data.count
+                : 0;
+
+        }
+
+        return {
+
+            title,
+
+            value: Number(value.toFixed(1))
+
+        };
+
+    });
 
 }
 
@@ -634,7 +673,7 @@ export function getInspectionStatistics() {
     );
 
     const progress = total
-        ? Math.round((finish / total) * 100)
+        ? Number(((finish / total) * 100).toFixed(1))
         : 0;
 
     const critical = getLowestProgress(items, {
@@ -647,7 +686,7 @@ export function getInspectionStatistics() {
 
     });
 
-    return createProgressStatistics({
+    const result = createProgressStatistics({
 
         items,
 
@@ -668,6 +707,23 @@ export function getInspectionStatistics() {
         critical
 
     });
+
+    // Khusus Inspection:
+    // Hitung kategori berdasarkan Finish / Total Task
+
+    result.categories = calculateCategoryProgress(
+
+        items,
+
+        item => item.kategori,
+
+        item => item.progress,
+
+        { useTaskRatio: true }
+
+    );
+
+    return result;
 
 }
 /* ======================================================
