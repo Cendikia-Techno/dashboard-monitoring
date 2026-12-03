@@ -834,7 +834,7 @@ export const QA_APPLICATIONS = [
         icon: "fa-water",
         color: "#0B2E59",
         type: "external",
-        url: "https://docs.google.com/spreadsheets/d/1hEXdIeFHAazSqArBYn8mBo3mU-_G6ClAIKQDvafx428/edit?gid=1044079292#gid=1044079292"
+        url: "https://docs.google.com/spreadsheets/d/1hEXdIeFHAazSqArBYn8mBo3mU-_G6ClAIKQDvafx428/edit?gid=1758853299#gid=1758853299"
     },
     {
         id: "torpedo2",
