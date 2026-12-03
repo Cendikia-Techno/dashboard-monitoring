@@ -806,45 +806,45 @@ export const QA_APPLICATIONS = [
     },
 
     {
-        id: "ksot",
-        title: "KSOT",
+        id: "ksot1",
+        title: "KSOT Surveillance 1",
         description: "Kapal Selam Opsi Teknologi",
         category: "submarine",
         icon: "fa-water",
         color: "#0B2E59",
         type: "external",
-        url: "apps/submarine/ksot/index.html"
+        url: "https://docs.google.com/spreadsheets/d/1zlhJhxg7yjQzC58DzS82fZLDtlaN8IlCbz_TAh2za00/edit?gid=1268668226#gid=1268668226"
     },
     {
-        id: "ksot",
-        title: "KSOT New",
+        id: "ksot2",
+        title: "KSOT Surveillance 2",
         description: "Kapal Selam Opsi Teknologi",
         category: "submarine",
         icon: "fa-water",
         color: "#0B2E59",
         type: "external",
-        url: "apps/submarine/ksot/index1.html"
+        url: "https://docs.google.com/spreadsheets/d/1FF2YL_0lhkuH1GF6rG4RFJ25wvGeHXhNdU_xW_a49W0/edit?usp=sharing"
     },
 
     {
-        id: "torpedo",
-        title: "Torpedo",
+        id: "torpedo1",
+        title: "Torpedo Piranha",
         description: "Torpedo Project",
         category: "submarine",
         icon: "fa-water",
         color: "#0B2E59",
         type: "external",
-        url: "apps/submarine/torpedo/index.html"
+        url: "https://docs.google.com/spreadsheets/d/1hEXdIeFHAazSqArBYn8mBo3mU-_G6ClAIKQDvafx428/edit?gid=1044079292#gid=1044079292"
     },
     {
-        id: "torpedo",
+        id: "torpedo2",
         title: "Torpedo New",
         description: "Torpedo Project",
         category: "submarine",
         icon: "fa-water",
         color: "#0B2E59",
         type: "external",
-        url: "apps/submarine/torpedo/index1.html"
+        url: "https://docs.google.com/spreadsheets/d/1UrWNqGNBrBdcJ6nvG3J3aq1F83GaEaZxHT__eZBMjSM/edit?gid=2062704456#gid=2062704456"
     },
     {
         id: "shiplift",
