@@ -954,6 +954,15 @@ export const QA_APPLICATIONS = [
         url: "https://notebook.google.com/notebook/aeadedef-e05d-4e95-bac6-87849bac8cf3"
     },
     {
+        id: "laporanOtomatisMaterial",
+        title: "Laporan Otomatis Material",
+        description: "Membuat tabel dan dashboard dari laporan di Whatsapp",
+        category: "nonproject",
+        icon: "fa-chart-column",
+        type: "external",
+        url: "apps/nonproject/report/tracing.html"
+    },
+    {
         id: "standarisasi",
         title: "Document Standarisasi Dashbaord",
         description: "Memonitoring Status Dokumen Standarisasi",

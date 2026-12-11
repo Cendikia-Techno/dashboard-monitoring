@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Material Project Monitoring Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .tab-active { border-bottom: 2px solid #2563eb; color: #1d4ed8; font-weight: 600; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+  <!-- ==================== LOGIN SCREEN ==================== -->
+  <div id="loginScreen" class="min-h-screen flex items-center justify-center bg-slate-900 px-4">
+    <div class="max-w-md w-full bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+      <div class="bg-slate-800 px-6 py-5 text-white">
+        <span class="bg-blue-600 text-[11px] font-bold uppercase px-2 py-0.5 rounded">QA / Material Control</span>
+        <h1 class="text-lg font-bold mt-2">Material Project Status Dashboard</h1>
+        <p class="text-xs text-slate-300 mt-0.5">Silakan login menggunakan akun yang terdaftar di Spreadsheet.</p>
+      </div>
+
+      <form id="loginForm" onsubmit="handleLogin(event)" class="p-6 space-y-4">
+        <div id="loginErrorBox" class="hidden p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs"></div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Username</label>
+          <input
+            id="loginUsername"
+            type="text"
+            required
+            autocomplete="username"
+            placeholder="Masukkan username..."
+            class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-600"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Password</label>
+          <input
+            id="loginPassword"
+            type="password"
+            required
+            autocomplete="current-password"
+            placeholder="Masukkan password..."
+            class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-600"
+          />
+        </div>
+
+        <!-- Pengaturan API URL (otomatis tersembunyi jika DEFAULT_API_URL diisi) -->
+        <div id="loginApiConfigBox" class="pt-2 border-t border-slate-100">
+          <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">URL Web App Apps Script</label>
+          <input
+            id="loginApiUrlInput"
+            type="text"
+            required
+            placeholder="https://script.google.com/macros/s/.../exec"
+            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-600 bg-slate-50 focus:outline-none focus:border-blue-600"
+          />
+        </div>
+
+        <button
+          id="btnLoginSubmit"
+          type="submit"
+          class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm py-2.5 rounded-lg shadow transition"
+        >
+          Masuk ke Dashboard
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN APP CONTAINER ==================== -->
+  <div id="appContainer" class="hidden">
+    <!-- Top Navbar -->
+    <header class="bg-slate-900 text-white shadow-md">
+      <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div>
+          <h1 class="text-lg md:text-xl font-bold tracking-tight flex items-center gap-2">
+            <span class="bg-blue-600 text-xs uppercase px-2 py-1 rounded">QA / Material Control</span>
+            Material Project Status Dashboard
+          </h1>
+          <p class="text-xs text-slate-400 mt-0.5">Auto-Parser Laporan WhatsApp &bull; Google Sheets Database</p>
+        </div>
+
+        <!-- User Session & Sync Controls -->
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="text-right">
+            <div id="currentUserName" class="text-xs font-bold text-white">-</div>
+            <div id="currentUserRole" class="text-[11px] text-slate-400">-</div>
+          </div>
+          <button
+            onclick="fetchDatabase()"
+            class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-medium px-3 py-2 rounded transition"
+          >
+            Sync Data
+          </button>
+          <button
+            onclick="handleLogout()"
+            class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium px-3 py-2 rounded transition"
+          >
+            Logout
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <div class="bg-white border-b border-slate-200">
+      <div class="max-w-7xl mx-auto px-4 flex gap-6 text-sm">
+        <button id="tabBtn-dashboard" onclick="switchTab('dashboard')" class="py-3 tab-active">
+          Dashboard Monitoring
+        </button>
+        <button id="tabBtn-parser" onclick="switchTab('parser')" class="py-3 text-slate-500 hover:text-slate-800">
+          + Input &amp; Parse Pesan WA
+        </button>
+        <button id="tabBtn-history" onclick="switchTab('history')" class="py-3 text-slate-500 hover:text-slate-800">
+          Riwayat Laporan
+        </button>
+      </div>
+    </div>
+
+    <!-- Status Banner -->
+    <div id="statusBanner" class="max-w-7xl mx-auto px-4 mt-4 hidden">
+      <div id="statusBannerInner" class="p-3 rounded-lg text-sm flex items-center justify-between"></div>
+    </div>
+
+    <main class="max-w-7xl mx-auto px-4 py-6">
+
+      <!-- ==================== TAB 1: DASHBOARD ==================== -->
+      <section id="view-dashboard" class="space-y-6">
+        <!-- Filter Bar -->
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 flex-1">
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Project</label>
+              <select id="filterProject" onchange="onProjectChange()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Tanggal Laporan</label>
+              <select id="filterDate" onchange="renderDashboard()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Filter Bab</label>
+              <select id="filterBab" onchange="renderDashboard()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                <option value="ALL">Semua Bab</option>
+              </select>
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="text-xs text-slate-400">Milestone Aktif</div>
+            <div id="activeMilestone" class="text-base font-bold text-blue-700">-</div>
+          </div>
+        </div>
+
+        <!-- KPI Summary Cards per Bab -->
+        <div id="kpiGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4"></div>
+
+        <!-- Charts Row -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <h3 class="text-sm font-bold text-slate-700 mb-3">Proporsi Status Material</h3>
+            <div class="h-72 flex items-center justify-center">
+              <canvas id="doughnutChart"></canvas>
+            </div>
+          </div>
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm lg:col-span-2">
+            <h3 class="text-sm font-bold text-slate-700 mb-3">Jumlah Item per Bab Status</h3>
+            <div class="h-72">
+              <canvas id="barChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Material Detail Table -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-800">Rincian Item Material</h3>
+              <p id="tableCountInfo" class="text-xs text-slate-500">Menampilkan 0 item</p>
+            </div>
+            <input
+              id="searchInput"
+              type="text"
+              oninput="renderDashboard()"
+              placeholder="Cari material, ETA, ATA, LC, Tawazun..."
+              class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-full sm:w-72 focus:outline-none focus:border-blue-500"
+            />
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-slate-100 text-slate-600 text-xs uppercase border-b border-slate-200">
+                  <th class="py-3 px-4 min-w-[210px]">Bab</th>
+                  <th class="py-3 px-4 w-14">No</th>
+                  <th class="py-3 px-4">Nama Material</th>
+                  <th class="py-3 px-4">Status / ETA / ATA / Keterangan</th>
+                  <th class="py-3 px-4">Catatan Bab</th>
+                </tr>
+              </thead>
+              <tbody id="materialTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: INPUT & PARSER ==================== -->
+      <section id="view-parser" class="hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- Left: Paste Box -->
+          <div class="lg:col-span-5 bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-bold text-slate-800">Tempel Pesan Update WhatsApp</h2>
+              <button onclick="clearParser()" class="text-xs text-slate-500 hover:text-red-600">Reset</button>
+            </div>
+            <textarea
+              id="waInput"
+              rows="16"
+              oninput="parseWhatsAppMessage()"
+              placeholder="Paste pesan laporan material dari WhatsApp di sini..."
+              class="w-full border border-slate-300 rounded-lg p-3 text-xs font-mono leading-relaxed focus:outline-none focus:border-blue-500"
+            ></textarea>
+            <div class="flex items-center justify-between pt-1">
+              <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+                <input id="replaceExistingChk" type="checkbox" checked class="rounded text-blue-600" />
+                Timpa jika Project &amp; Tanggal Laporan sama
+              </label>
+              <button
+                onclick="parseWhatsAppMessage()"
+                class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold px-4 py-2 rounded-lg"
+              >
+                Parse Ulang
+              </button>
+            </div>
+          </div>
+
+          <!-- Right: Parsed Metadata & Editable Preview -->
+          <div class="lg:col-span-7 bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h2 class="text-base font-bold text-slate-800">Pratinjau Hasil Parsing</h2>
+                <p class="text-xs text-slate-500">Periksa atau edit kolom sebelum menyimpan ke Spreadsheet.</p>
+              </div>
+              <button
+                id="btnSaveDb"
+                onclick="submitToDatabase()"
+                class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-lg shadow-sm transition"
+              >
+                Simpan ke Spreadsheet
+              </button>
+            </div>
+
+            <!-- Metadata Form -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 uppercase">Project</label>
+                <input id="parsedProject" type="text" class="mt-1 w-full border border-slate-300 rounded px-2.5 py-1.5 text-xs font-semibold" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 uppercase">Milestone</label>
+                <input id="parsedMilestone" type="text" class="mt-1 w-full border border-slate-300 rounded px-2.5 py-1.5 text-xs font-semibold" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 uppercase">Tanggal Laporan</label>
+                <input id="parsedDate" type="text" class="mt-1 w-full border border-slate-300 rounded px-2.5 py-1.5 text-xs font-semibold" />
+              </div>
+            </div>
+
+            <!-- Preview Table -->
+            <div class="overflow-x-auto max-h-[430px] border border-slate-200 rounded-lg">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead class="bg-slate-100 text-slate-600 uppercase sticky top-0">
+                  <tr>
+                    <th class="py-2 px-2.5 min-w-[180px]">Bab</th>
+                    <th class="py-2 px-2.5 w-10">No</th>
+                    <th class="py-2 px-2.5">Material</th>
+                    <th class="py-2 px-2.5">Keterangan / ETA / ATA</th>
+                    <th class="py-2 px-2.5">Catatan Bab</th>
+                  </tr>
+                </thead>
+                <tbody id="previewTableBody" class="divide-y divide-slate-100">
+                  <tr>
+                    <td colspan="5" class="py-8 text-center text-slate-400">
+                      Belum ada pesan yang di-parse. Tempel pesan WhatsApp di kolom sebelah kiri.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: HISTORY ==================== -->
+      <section id="view-history" class="hidden">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-slate-200">
+            <h2 class="text-base font-bold text-slate-800">Riwayat Batch Laporan Masuk</h2>
+            <p class="text-xs text-slate-500">Daftar laporan yang tersimpan di Google Sheets.</p>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-slate-100 text-slate-600 text-xs uppercase border-b border-slate-200">
+                  <th class="py-3 px-4">Tanggal Laporan</th>
+                  <th class="py-3 px-4">Project</th>
+                  <th class="py-3 px-4">Milestone</th>
+                  <th class="py-3 px-4">Total Item</th>
+                  <th class="py-3 px-4">Waktu Input</th>
+                  <th class="py-3 px-4 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="historyTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    // Disarankan mengisi URL Web App Apps Script di sini sebelum upload ke GitHub Pages
+    const DEFAULT_API_URL = '';
+
+    let allRecords = [];
+    let allBatches = [];
+    let parsedItemsState = [];
+    let doughnutChartInstance = null;
+    let barChartInstance = null;
+
+    const BAB_STYLES = {
+      A: { badge: 'bg-emerald-100 text-emerald-800 border-emerald-200', color: '#10b981' },
+      B: { badge: 'bg-blue-100 text-blue-800 border-blue-200', color: '#3b82f6' },
+      C: { badge: 'bg-cyan-100 text-cyan-800 border-cyan-200', color: '#06b6d4' },
+      D: { badge: 'bg-amber-100 text-amber-800 border-amber-200', color: '#f59e0b' },
+      E: { badge: 'bg-rose-100 text-rose-800 border-rose-200', color: '#f43f5e' },
+      DEFAULT: { badge: 'bg-slate-100 text-slate-800 border-slate-200', color: '#64748b' }
+    };
+
+    function formatBabLabel(kode, nama) {
+      const k = String(kode || '').trim();
+      const n = String(nama || '').trim();
+      return n ? `${k}. ${n}` : k;
+    }
+
+    function getApiUrl() {
+      return DEFAULT_API_URL || localStorage.getItem('material_gas_api_url') || '';
+    }
+
+    function getSession() {
+      try {
+        const raw = localStorage.getItem('material_user_session');
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function setSession(sessionObj) {
+      localStorage.setItem('material_user_session', JSON.stringify(sessionObj));
+    }
+
+    function clearSession() {
+      localStorage.removeItem('material_user_session');
+    }
+
+    // ==================== AUTHENTICATION ====================
+    async function handleLogin(event) {
+      event.preventDefault();
+      const errBox = document.getElementById('loginErrorBox');
+      const btn = document.getElementById('btnLoginSubmit');
+      errBox.classList.add('hidden');
+
+      const username = document.getElementById('loginUsername').value.trim();
+      const password = document.getElementById('loginPassword').value.trim();
+      const apiUrl = (DEFAULT_API_URL || document.getElementById('loginApiUrlInput').value).trim();
+
+      if (!apiUrl) {
+        errBox.textContent = 'URL Web App Google Apps Script wajib diisi.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      localStorage.setItem('material_gas_api_url', apiUrl);
+      btn.disabled = true;
+      btn.textContent = 'Memverifikasi...';
+
+      try {
+        const res = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'login', username, password })
+        });
+        const result = await res.json();
+
+        if (result.status === 'success' && result.token) {
+          setSession({ token: result.token, user: result.user });
+          document.getElementById('loginPassword').value = '';
+          enterApp(result.user);
+        } else {
+          errBox.textContent = result.message || 'Login gagal.';
+          errBox.classList.remove('hidden');
+        }
+      } catch (err) {
+        errBox.textContent = 'Gagal terhubung ke server Apps Script. Periksa URL Web App.';
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Masuk ke Dashboard';
+      }
+    }
+
+    async function handleLogout(reasonMsg = '') {
+      const session = getSession();
+      const apiUrl = getApiUrl();
+
+      if (session && session.token && apiUrl) {
+        fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'logout', token: session.token })
+        }).catch(() => {});
+      }
+
+      clearSession();
+      document.getElementById('appContainer').classList.add('hidden');
+      document.getElementById('loginScreen').classList.remove('hidden');
+
+      if (reasonMsg) {
+        const errBox = document.getElementById('loginErrorBox');
+        errBox.textContent = reasonMsg;
+        errBox.classList.remove('hidden');
+      }
+    }
+
+    function enterApp(user) {
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('appContainer').classList.remove('hidden');
+
+      document.getElementById('currentUserName').textContent = user.nama || user.username;
+      document.getElementById('currentUserRole').textContent = `Role: ${user.role || 'Staff'}`;
+
+      // Sembunyikan tab input jika role Viewer
+      const isViewer = String(user.role || '').toLowerCase() === 'viewer';
+      document.getElementById('tabBtn-parser').classList.toggle('hidden', isViewer);
+
+      fetchDatabase();
+    }
+
+    function showStatus(msg, type = 'info') {
+      const banner = document.getElementById('statusBanner');
+      const inner = document.getElementById('statusBannerInner');
+      const styles = {
+        success: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
+        error: 'bg-rose-50 text-rose-800 border border-rose-200',
+        info: 'bg-blue-50 text-blue-800 border border-blue-200'
+      };
+      inner.className = `p-3 rounded-lg text-sm flex items-center justify-between ${styles[type] || styles.info}`;
+      inner.innerHTML = `<span>${msg}</span><button onclick="document.getElementById('statusBanner').classList.add('hidden')" class="text-xs font-bold ml-4">Tutup</button>`;
+      banner.classList.remove('hidden');
+    }
+
+    function switchTab(tabName) {
+      ['dashboard', 'parser', 'history'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tabName);
+        const btn = document.getElementById(`tabBtn-${t}`);
+        if (t === tabName) {
+          btn.classList.add('tab-active');
+          btn.classList.remove('text-slate-500');
+        } else {
+          btn.classList.remove('tab-active');
+          btn.classList.add('text-slate-500');
+        }
+      });
+    }
+
+    // ==================== WHATSAPP MESSAGE PARSER ====================
+    function parseWhatsAppMessage() {
+      const raw = document.getElementById('waInput').value;
+      if (!raw.trim()) {
+        parsedItemsState = [];
+        renderPreviewTable();
+        return;
+      }
+
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      let project = '';
+      let milestone = '';
+      let tanggalLaporan = '';
+
+      const sections = [];
+      let currentSection = null;
+
+      const dateRegex = /^\d{1,2}\s+[A-Za-z]+\s+\d{4}$/;
+      const babRegex = /^([A-Z])\.\s*(.+)$/;
+      const itemRegex = /^(\d+)\.\s*(.+)$/;
+      const closingRegex = /^(demikian|mohon arahan|terima kasih|wassalam)/i;
+
+      for (const line of lines) {
+        const cleanLine = line.replace(/\*/g, '').trim();
+
+        if (/^project\s*:/i.test(cleanLine)) {
+          project = cleanLine.replace(/^project\s*:/i, '').trim();
+          continue;
+        }
+        if (/^milestone\s*:/i.test(cleanLine)) {
+          milestone = cleanLine.replace(/^milestone\s*:/i, '').trim();
+          continue;
+        }
+        if (!tanggalLaporan && dateRegex.test(cleanLine)) {
+          tanggalLaporan = cleanLine;
+          continue;
+        }
+
+        const babMatch = cleanLine.match(babRegex);
+        if (babMatch) {
+          currentSection = {
+            kodeBab: babMatch[1].toUpperCase(),
+            namaBab: babMatch[2].trim(),
+            items: [],
+            notes: []
+          };
+          sections.push(currentSection);
+          continue;
+        }
+
+        if (currentSection) {
+          if (closingRegex.test(cleanLine)) continue;
+
+          const itemMatch = cleanLine.match(itemRegex);
+          if (itemMatch) {
+            const noItem = parseInt(itemMatch[1], 10);
+            const content = itemMatch[2].trim();
+
+            let namaMaterial = content;
+            let statusDetail = '-';
+
+            if (/\s*[—–]\s*/.test(content)) {
+              const parts = content.split(/\s*[—–]\s*/);
+              namaMaterial = parts[0].trim();
+              statusDetail = parts.slice(1).join(' — ').trim();
+            } else if (/\s+-\s+/.test(content)) {
+              const parts = content.split(/\s+-\s+/);
+              namaMaterial = parts[0].trim();
+              statusDetail = parts.slice(1).join(' - ').trim();
+            }
+
+            currentSection.items.push({
+              kodeBab: currentSection.kodeBab,
+              namaBab: currentSection.namaBab,
+              noItem,
+              namaMaterial,
+              statusDetail,
+              catatanBab: ''
+            });
+          } else {
+            currentSection.notes.push(cleanLine);
+          }
+        }
+      }
+
+      const flattened = [];
+      for (const sec of sections) {
+        const joinedNote = sec.notes.join(' ');
+        for (const item of sec.items) {
+          item.catatanBab = joinedNote;
+          flattened.push(item);
+        }
+      }
+
+      parsedItemsState = flattened;
+      document.getElementById('parsedProject').value = project || 'UNSPECIFIED';
+      document.getElementById('parsedMilestone').value = milestone || '-';
+      document.getElementById('parsedDate').value = tanggalLaporan || new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+
+      renderPreviewTable();
+    }
+
+    function renderPreviewTable() {
+      const tbody = document.getElementById('previewTableBody');
+      if (parsedItemsState.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">Belum ada item terdeteksi.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = parsedItemsState.map((item, idx) => {
+        const style = BAB_STYLES[item.kodeBab] || BAB_STYLES.DEFAULT;
+        const babFull = formatBabLabel(item.kodeBab, item.namaBab);
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2 px-2.5 align-top">
+              <span class="inline-block px-2 py-0.5 rounded border text-[11px] font-bold leading-snug ${style.badge}">
+                ${escapeHtml(babFull)}
+              </span>
+            </td>
+            <td class="py-2 px-2.5 text-slate-500 align-top">${item.noItem}</td>
+            <td class="py-2 px-2.5 align-top">
+              <input
+                type="text"
+                value="${escapeHtml(item.namaMaterial)}"
+                onchange="parsedItemsState[${idx}].namaMaterial = this.value"
+                class="w-full border border-transparent hover:border-slate-300 focus:border-blue-500 rounded px-1.5 py-1 bg-transparent font-medium"
+              />
+            </td>
+            <td class="py-2 px-2.5 align-top">
+              <input
+                type="text"
+                value="${escapeHtml(item.statusDetail)}"
+                onchange="parsedItemsState[${idx}].statusDetail = this.value"
+                class="w-full border border-transparent hover:border-slate-300 focus:border-blue-500 rounded px-1.5 py-1 bg-transparent"
+              />
+            </td>
+            <td class="py-2 px-2.5 text-slate-500 align-top">
+              <input
+                type="text"
+                value="${escapeHtml(item.catatanBab)}"
+                onchange="parsedItemsState[${idx}].catatanBab = this.value"
+                class="w-full border border-transparent hover:border-slate-300 focus:border-blue-500 rounded px-1.5 py-1 bg-transparent text-[11px]"
+              />
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function clearParser() {
+      document.getElementById('waInput').value = '';
+      document.getElementById('parsedProject').value = '';
+      document.getElementById('parsedMilestone').value = '';
+      document.getElementById('parsedDate').value = '';
+      parsedItemsState = [];
+      renderPreviewTable();
+    }
+
+    // ==================== API FETCH & POST ====================
+    async function fetchDatabase() {
+      const apiUrl = getApiUrl();
+      const session = getSession();
+      if (!apiUrl || !session || !session.token) {
+        handleLogout('Silakan login terlebih dahulu.');
+        return;
+      }
+
+      try {
+        showStatus('Mengambil data terbaru dari Google Sheets...', 'info');
+        const res = await fetch(`${apiUrl}?token=${encodeURIComponent(session.token)}`);
+        const data = await res.json();
+
+        if (data.status === 'unauthorized') {
+          handleLogout(data.message);
+          return;
+        }
+
+        if (data.status === 'success') {
+          allRecords = data.records || [];
+          allBatches = (data.batches || []).reverse();
+          populateFilters();
+          renderDashboard();
+          renderHistoryTable();
+          showStatus(`Tersinkronisasi: ${allRecords.length} item dari ${allBatches.length} laporan.`, 'success');
+        } else {
+          showStatus('Gagal mengambil data: ' + (data.message || 'Unknown error'), 'error');
+        }
+      } catch (err) {
+        showStatus('Koneksi API gagal. Pastikan Web App di-deploy dengan akses "Anyone".', 'error');
+      }
+    }
+
+    async function submitToDatabase() {
+      const apiUrl = getApiUrl();
+      const session = getSession();
+      if (!apiUrl || !session || !session.token) {
+        handleLogout('Sesi berakhir, silakan login ulang.');
+        return;
+      }
+      if (parsedItemsState.length === 0) {
+        showStatus('Tidak ada data item untuk disimpan. Tempel pesan WhatsApp terlebih dahulu.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btnSaveDb');
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+
+      const payload = {
+        action: 'save_batch',
+        token: session.token,
+        project: document.getElementById('parsedProject').value.trim(),
+        milestone: document.getElementById('parsedMilestone').value.trim(),
+        tanggalLaporan: document.getElementById('parsedDate').value.trim(),
+        replaceExisting: document.getElementById('replaceExistingChk').checked,
+        rawMessage: document.getElementById('waInput').value,
+        items: parsedItemsState
+      };
+
+      try {
+        const res = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        const result = await res.json();
+
+        if (result.status === 'unauthorized') {
+          handleLogout(result.message);
+          return;
+        }
+
+        if (result.status === 'success') {
+          showStatus(result.message, 'success');
+          await fetchDatabase();
+          switchTab('dashboard');
+        } else {
+          showStatus('Error: ' + result.message, 'error');
+        }
+      } catch (err) {
+        showStatus('Gagal mengirim data ke Apps Script: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Simpan ke Spreadsheet';
+      }
+    }
+
+    async function deleteBatch(batchId) {
+      const apiUrl = getApiUrl();
+      const session = getSession();
+      if (!apiUrl || !session || !confirm('Hapus seluruh item pada batch laporan ini?')) return;
+
+      try {
+        const res = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'delete_batch', token: session.token, batchId })
+        });
+        const result = await res.json();
+
+        if (result.status === 'unauthorized') {
+          handleLogout(result.message);
+          return;
+        }
+
+        if (result.status === 'success') {
+          showStatus(result.message, 'success');
+          fetchDatabase();
+        } else {
+          showStatus(result.message, 'error');
+        }
+      } catch (err) {
+        showStatus('Gagal menghapus batch: ' + err.message, 'error');
+      }
+    }
+
+    // ==================== DASHBOARD RENDERING ====================
+    function populateFilters() {
+      const projSelect = document.getElementById('filterProject');
+      const projects = [...new Set(allRecords.map(r => r.Project).filter(Boolean))];
+
+      if (projects.length === 0) {
+        projSelect.innerHTML = `<option value="">Belum ada data</option>`;
+        document.getElementById('filterDate').innerHTML = `<option value="">-</option>`;
+        return;
+      }
+
+      const prevProj = projSelect.value;
+      projSelect.innerHTML = projects.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
+      if (projects.includes(prevProj)) projSelect.value = prevProj;
+
+      onProjectChange();
+    }
+
+    function onProjectChange() {
+      const selectedProj = document.getElementById('filterProject').value;
+      const dateSelect = document.getElementById('filterDate');
+      const projRecords = allRecords.filter(r => r.Project === selectedProj);
+      const dates = [...new Set(projRecords.map(r => r.Tanggal_Laporan).filter(Boolean))].reverse();
+
+      dateSelect.innerHTML = dates.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+      renderDashboard();
+    }
+
+    function renderDashboard() {
+      const proj = document.getElementById('filterProject').value;
+      const date = document.getElementById('filterDate').value;
+      const babFilter = document.getElementById('filterBab').value;
+      const query = document.getElementById('searchInput').value.toLowerCase().trim();
+
+      const snapshotRecords = allRecords.filter(r => r.Project === proj && r.Tanggal_Laporan === date);
+
+      document.getElementById('activeMilestone').textContent = snapshotRecords[0]?.Milestone || '-';
+
+      const babMap = {};
+      snapshotRecords.forEach(r => {
+        const key = r.Kode_Bab;
+        if (!babMap[key]) {
+          babMap[key] = { kode: key, nama: r.Nama_Bab, count: 0 };
+        }
+        babMap[key].count++;
+      });
+
+      const babKeys = Object.keys(babMap).sort();
+
+      const babSelect = document.getElementById('filterBab');
+      const prevBab = babSelect.value;
+      babSelect.innerHTML = `<option value="ALL">Semua Bab (${snapshotRecords.length})</option>` +
+        babKeys.map(k => `<option value="${k}">${escapeHtml(formatBabLabel(k, babMap[k].nama))} (${babMap[k].count})</option>`).join('');
+      if (['ALL', ...babKeys].includes(prevBab)) babSelect.value = prevBab;
+
+      const kpiGrid = document.getElementById('kpiGrid');
+      if (babKeys.length === 0) {
+        kpiGrid.innerHTML = `<div class="col-span-full bg-white p-6 rounded-xl border border-slate-200 text-center text-sm text-slate-400">Belum ada data material untuk ditampilkan.</div>`;
+      } else {
+        kpiGrid.innerHTML = babKeys.map(k => {
+          const info = babMap[k];
+          const pct = snapshotRecords.length ? Math.round((info.count / snapshotRecords.length) * 100) : 0;
+          const style = BAB_STYLES[k] || BAB_STYLES.DEFAULT;
+          const babFull = formatBabLabel(k, info.nama);
+          return `
+            <div onclick="document.getElementById('filterBab').value='${k}'; renderDashboard();" class="cursor-pointer bg-white p-4 rounded-xl border border-slate-200 shadow-sm hover:border-blue-400 transition flex flex-col justify-between gap-3">
+              <div class="flex items-start justify-between gap-2">
+                <span class="inline-block px-2 py-0.5 rounded border text-[11px] font-bold leading-snug ${style.badge}">
+                  ${escapeHtml(babFull)}
+                </span>
+                <span class="text-xs font-semibold text-slate-400 shrink-0">${pct}%</span>
+              </div>
+              <div class="text-2xl font-extrabold text-slate-800">${info.count} <span class="text-xs font-normal text-slate-500">item</span></div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      renderCharts(babKeys, babMap);
+
+      const filteredRows = snapshotRecords.filter(r => {
+        if (babFilter !== 'ALL' && r.Kode_Bab !== babFilter) return false;
+        if (query) {
+          const hay = `${r.Kode_Bab} ${r.Nama_Bab} ${r.Nama_Material} ${r.Status_Detail} ${r.Catatan_Bab}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('tableCountInfo').textContent = `Menampilkan ${filteredRows.length} dari ${snapshotRecords.length} item`;
+
+      const tbody = document.getElementById('materialTableBody');
+      if (filteredRows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">Tidak ada item yang sesuai dengan filter.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filteredRows.map(r => {
+        const style = BAB_STYLES[r.Kode_Bab] || BAB_STYLES.DEFAULT;
+        const babFull = formatBabLabel(r.Kode_Bab, r.Nama_Bab);
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-3 px-4 align-top">
+              <span class="inline-block px-2.5 py-1 rounded border text-xs font-bold leading-snug ${style.badge}">
+                ${escapeHtml(babFull)}
+              </span>
+            </td>
+            <td class="py-3 px-4 text-slate-500 font-mono text-xs align-top">${escapeHtml(String(r.No_Item))}</td>
+            <td class="py-3 px-4 font-semibold text-slate-800 align-top">${escapeHtml(r.Nama_Material)}</td>
+            <td class="py-3 px-4 text-slate-700 align-top">${escapeHtml(r.Status_Detail)}</td>
+            <td class="py-3 px-4 text-xs text-slate-500 align-top">${escapeHtml(r.Catatan_Bab || '-')}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderCharts(babKeys, babMap) {
+      const labels = babKeys.map(k => formatBabLabel(k, babMap[k].nama));
+      const values = babKeys.map(k => babMap[k].count);
+      const colors = babKeys.map(k => (BAB_STYLES[k] || BAB_STYLES.DEFAULT).color);
+
+      if (doughnutChartInstance) doughnutChartInstance.destroy();
+      if (barChartInstance) barChartInstance.destroy();
+
+      const ctxDoughnut = document.getElementById('doughnutChart').getContext('2d');
+      doughnutChartInstance = new Chart(ctxDoughnut, {
+        type: 'doughnut',
+        data: {
+          labels,
+          datasets: [{ data: values, backgroundColor: colors, borderWidth: 1 }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { boxWidth: 10, font: { size: 10 }, padding: 8 }
+            }
+          }
+        }
+      });
+
+      const ctxBar = document.getElementById('barChart').getContext('2d');
+      barChartInstance = new Chart(ctxBar, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Jumlah Item',
+            data: values,
+            backgroundColor: colors,
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { x: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
+      });
+    }
+
+    function renderHistoryTable() {
+      const tbody = document.getElementById('historyTableBody');
+      const session = getSession();
+      const isViewer = String(session?.user?.role || '').toLowerCase() === 'viewer';
+
+      if (allBatches.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">Belum ada riwayat laporan tersimpan.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = allBatches.map(b => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-4 font-semibold">${escapeHtml(b.Tanggal_Laporan)}</td>
+          <td class="py-3 px-4">${escapeHtml(b.Project)}</td>
+          <td class="py-3 px-4 text-slate-600">${escapeHtml(b.Milestone)}</td>
+          <td class="py-3 px-4"><span class="bg-blue-50 text-blue-700 px-2 py-0.5 rounded text-xs font-bold">${b.Total_Item} item</span></td>
+          <td class="py-3 px-4 text-xs text-slate-500">${escapeHtml(String(b.Waktu_Input))}</td>
+          <td class="py-3 px-4 text-right space-x-2">
+            <button
+              onclick="viewBatch('${escapeHtml(b.Project)}', '${escapeHtml(b.Tanggal_Laporan)}')"
+              class="text-xs text-blue-600 hover:underline font-medium"
+            >Lihat</button>
+            ${isViewer ? '' : `<button onclick="deleteBatch('${escapeHtml(b.Batch_ID)}')" class="text-xs text-rose-600 hover:underline font-medium">Hapus</button>`}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function viewBatch(project, tanggal) {
+      document.getElementById('filterProject').value = project;
+      onProjectChange();
+      document.getElementById('filterDate').value = tanggal;
+      renderDashboard();
+      switchTab('dashboard');
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Init
+    window.addEventListener('DOMContentLoaded', () => {
+      if (DEFAULT_API_URL) {
+        document.getElementById('loginApiConfigBox').classList.add('hidden');
+      } else {
+        document.getElementById('loginApiUrlInput').value = getApiUrl();
+      }
+
+      const session = getSession();
+      if (session && session.token && session.user && getApiUrl()) {
+        enterApp(session.user);
+      }
+    });
+  </script>
+</body>
+</html>
